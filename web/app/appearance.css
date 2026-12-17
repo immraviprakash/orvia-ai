@@ -1,0 +1,350 @@
+:root {
+  color-scheme: light;
+  --ink: light-dark(#100f1e, #f4f4f8);
+  --accent: light-dark(#4023d4, #ab9fff);
+  --primary: light-dark(#4023d4, #6851dc);
+  --line: light-dark(#dedee7, #383849);
+  --muted: light-dark(#656677, #b2b2c5);
+  --lav: light-dark(#eeeafd, #30294f);
+  --surface: light-dark(white, #1e1e29);
+  --page: light-dark(#fffcfb, #111118);
+  --hover: light-dark(#eeebfb, #292838);
+  --focus: light-dark(#6955e2, #b4aaff);
+  --rail: light-dark(#f5f5fa, #181820);
+  --rail-edge: light-dark(#e6e6ed, #323240);
+  --control-edge: light-dark(#bcbcca, #66667b);
+  --translucent: light-dark(#fff9, #21212d);
+  --current: light-dark(#e7e3fa, #30294f);
+  --current-text: light-dark(#291b78, #f0edff);
+  --icon: light-dark(#57576a, #babacc);
+  --avatar: light-dark(#e4dffd, #3e3568);
+  --connection: light-dark(#4d4e5e, #c4c4d6);
+  --secondary: light-dark(#39394b, #d3d1e1);
+  --chart-edge: light-dark(#d1d1de, #49495d);
+  --carry: light-dark(#5942dc, #998bff);
+  --expire: light-dark(#ffcfb2, #f6b78d);
+  --highlight: light-dark(#eeebff, #322c50);
+  --highlight-edge: light-dark(#c6bff5, #625695);
+  --input-edge: light-dark(#cfcfdd, #57576b);
+  --input-focus: light-dark(#8877e1, #aa99ff);
+  --mic: light-dark(#f0edff, #372e58);
+  --danger: light-dark(#9b3d29, #ffa99e);
+  --rail-start: light-dark(#f6f6fa, #191922);
+  --rail-end: light-dark(#f2f2fa, #17171f);
+  --new-edge: light-dark(#aaaaba, #68687c);
+  --new-bg: light-dark(#ffffff38, #1e1e29);
+  --nav-text: light-dark(#191924, #eaeaf5);
+  --count: light-dark(#e4defc, #463a72);
+  --selected: light-dark(#e9e5fb, #332b54);
+  --initials: light-dark(#ded5ff, #473a75);
+  --subtitle: light-dark(#565569, #bbbacc);
+  --composer-edge: light-dark(#ab8ff6, #7764c2);
+  --placeholder: light-dark(#65647a, #aaa9bd);
+  --composer-icon: light-dark(#16113a, #ddd8ff);
+  --divider: light-dark(#918aaa, #706b8b);
+  --send: light-dark(#3511cf, #674cdc);
+  --card-edge: light-dark(#d6d5e2, #414152);
+  --card: light-dark(#ffffff94, #1e1e29);
+  --card-hover: light-dark(#afa0f6, #9686ee);
+  --tile: light-dark(#f2edff, #352d53);
+  --arrow: light-dark(#1b174a, #ddd6ff);
+  --reference: light-dark(#56556a, #bfbfd4);
+  --neutral: light-dark(#efeff6, #373746);
+  --neutral-text: light-dark(#4f5064, #d4d4e4);
+  --open: light-dark(#dbedff, #213e60);
+  --open-text: light-dark(#123785, #a5d2ff);
+  --pending: light-dark(#ffefcd, #49361e);
+  --pending-text: light-dark(#7a4305, #fcd58c);
+  --success: light-dark(#ddf6ea, #183e34);
+  --success-text: light-dark(#17693c, #91efbf);
+  --paper-hover: light-dark(#faf9ff, #252532);
+  --hr: light-dark(#efebff, #382f59);
+  --hr-text: light-dark(#5033ac, #c6baff);
+  --it-text: light-dark(#245b93, #a9d3ff);
+  --it: light-dark(#e8f3ff, #273b55);
+  --selected-hover: light-dark(#e3defb, #403663);
+  --chip-edge: light-dark(#ddd9f1, #504969);
+  --chip-text: light-dark(#423583, #cbc2ff);
+  --table-edge: light-dark(#d8d7e5, #414155);
+  --table-head: light-dark(#f4f2ff, #302b48);
+  --row-edge: light-dark(#e7e6ee, #363648);
+  background: var(--page);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+:root[data-theme="system"] {
+  color-scheme: light dark;
+}
+.wave stop {
+  stop-color: light-dark(var(--strand), var(--night));
+}
+.wave stop:nth-child(1) {
+  --strand: #8653ff;
+  --night: #997cff;
+}
+.wave stop:nth-child(2) {
+  --strand: #9677ff;
+  --night: #ab98ff;
+}
+.wave stop:nth-child(3) {
+  --strand: #3910ff;
+  --night: #917aff;
+}
+.wave stop:nth-child(4) {
+  --strand: #6a41ff;
+  --night: #947bff;
+}
+.wave stop:nth-child(5) {
+  --strand: #ab92ff;
+  --night: #baaaff;
+}
+.greet .wave {
+  opacity: var(--wave-alpha, 1);
+}
+:root[data-theme="dark"] {
+  --wave-alpha: 0.88;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    --wave-alpha: 0.88;
+  }
+}
+@media (max-width: 900px) {
+  .greet .wave {
+    opacity: 0.7;
+  }
+}
+.preferences h2,
+.preferences legend {
+  font-size: 17px;
+  font-weight: 610;
+  letter-spacing: -0.025em;
+  margin: 0 0 10px;
+  padding: 0;
+}
+.preferences .panel {
+  margin: 0 0 23px;
+  padding: 15px 19px;
+}
+.person,
+.setting-line,
+.theme-name,
+.signout {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.person > span {
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--initials);
+  color: var(--chip-text);
+  width: 43px;
+  height: 43px;
+  font-weight: 610;
+  flex: none;
+}
+.preferences small {
+  margin-top: 2px;
+  font-weight: 410;
+  line-height: 1.42;
+}
+.preferences fieldset {
+  border: none;
+  min-width: 0;
+  margin: 0 0 23px;
+  padding: 0;
+}
+.themes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.themes label {
+  position: relative;
+  padding: 10px;
+  border: 1px solid var(--card-edge);
+  border-radius: 13px;
+  cursor: pointer;
+  background: var(--surface);
+  transition: border-color 0.15s;
+}
+.themes input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+.themes label:hover {
+  border-color: var(--card-hover);
+}
+.themes label:has(:checked) {
+  background: var(--paper-hover);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.themes label:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+.theme-name {
+  margin: 9px 3px 0;
+  gap: 8px;
+  font-weight: 510;
+  font-size: 14px;
+}
+.theme-name svg:last-child {
+  margin-left: auto;
+  visibility: hidden;
+  background: var(--primary);
+  color: white;
+  border-radius: 50%;
+  padding: 3px;
+  stroke-width: 3;
+}
+.themes input:checked ~ span svg:last-child {
+  visibility: visible;
+}
+.mini {
+  display: flex;
+  height: 76px;
+  overflow: hidden;
+  border: 1px solid #89869c47;
+  border-radius: 7px;
+  pointer-events: none;
+}
+.mini i {
+  flex: none;
+  width: 100%;
+  position: relative;
+  background: linear-gradient(90deg, #eeeef7 26%, #fff 26%);
+}
+.mini i:nth-child(2) {
+  margin-left: -100%;
+  background: linear-gradient(90deg, #282836 26%, #15151e 26%);
+}
+.mini.light i:nth-child(2) {
+  display: none;
+}
+.mini.system i:nth-child(2) {
+  clip-path: polygon(55% 0, 100% 0, 100% 100%, 42% 100%);
+}
+.mini i:before,
+.mini i:after {
+  content: "";
+  position: absolute;
+  border-radius: 3px;
+}
+.mini i:before {
+  inset: 15% 79% 77% 5%;
+  background: #9987fc;
+  box-shadow:
+    0 12px #8887a44d,
+    0 24px #8887a43d;
+}
+.mini i:after {
+  inset: 23% 32% 66% 34%;
+  background: #8887a47d;
+  box-shadow:
+    0 16px #9380ff88,
+    0 32px #8887a43d;
+}
+.preferences .pref {
+  display: block;
+  padding-block: 0;
+}
+.setting-line {
+  padding: 13px 0;
+  font-weight: 520;
+}
+.setting-line + .setting-line {
+  border-top: 1px solid var(--line);
+}
+.setting-line button {
+  width: 46px;
+  height: 44px;
+  flex: none;
+}
+.setting-line button:enabled:hover {
+  background: transparent;
+}
+.setting-line button span {
+  padding: 3px;
+  width: 42px;
+  background: #747489;
+  border-radius: 15px;
+}
+.setting-line button span:before {
+  content: "";
+  display: block;
+  width: 18px;
+  height: 18px;
+  background: white;
+  border-radius: 50%;
+}
+.setting-line button[aria-checked="true"] span {
+  background: var(--primary);
+}
+.setting-line button[aria-checked="true"] span:before {
+  transform: translateX(18px);
+}
+.preferences p {
+  font-size: 14px;
+  color: var(--muted);
+  margin: 0;
+}
+.signout {
+  border: 1px solid var(--control-edge);
+  padding: 9px 16px;
+}
+@media (max-width: 560px) {
+  .themes {
+    gap: 8px;
+  }
+  .themes label {
+    padding: 6px;
+  }
+  .theme-name {
+    font-size: 13px;
+    gap: 4px;
+    margin-inline: 0;
+  }
+  .theme-name svg {
+    width: 14px;
+    height: 14px;
+  }
+  .mini {
+    height: 60px;
+  }
+  .preferences .panel {
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 369px) {
+  .theme-name svg:first-child {
+    display: none;
+  }
+}
+form canvas {
+  color: light-dark(#492aea, #b0a3ff);
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--placeholder);
+}
+.identity b {
+  color: light-dark(#4023d4, #e7e1ff);
+}
+@media (forced-colors: active) {
+  .themes label:has(:checked) {
+    outline: 2px solid Highlight;
+  }
+  .setting-line button span {
+    forced-color-adjust: none;
+  }
+}

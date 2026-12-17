@@ -1,0 +1,17 @@
+**
+!server/
+!server/*.py
+!server/*.sql
+!server/requirements.*
+!server/policies/
+!server/policies/*.md
+!web/
+!web/app/
+!web/app/*.tsx
+!web/app/*.css
+!web/app/*.ts
+!web/public/
+!web/public/Orvia-Logo.png
+!web/package*.json
+!web/next.config.mjs
+!web/tsconfig.json

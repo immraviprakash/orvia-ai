@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+mcp>=1.15,<2
+langgraph>=1,<2
+psycopg[binary]
+python-multipart
+httpx
+pytest
+ruff
+onnxruntime
+tokenizers
