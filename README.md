@@ -209,7 +209,3 @@ For a deliberate live evaluation, launch a separate disposable QA project with c
 This is a local demonstration with fictional 2026 records and a mock service desk. Leave planning does not book time off. Restarting the API ends sessions and pending previews. Saved conversations remain, but live reasoning context expires. Ticket receipts support retries. If a connection fails after a tool commits and before history is saved, check **My tickets** before opening another request.
 
 Real deployment would need managed identity, encrypted transport, retention controls, provider privacy review, monitoring, recovery drills and reconciliation between tool commits and conversation history.
-
-## Development
-
-Developed with AI assistance from OpenAI Codex for implementation, synthetic fixtures, testing and documentation.
