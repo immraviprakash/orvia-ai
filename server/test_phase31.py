@@ -262,3 +262,47 @@ def test_ambiguous_increment_is_not_a_committed_proposal(client):
         and memory(client).scenario.requested_days == 3
     )
     assert not memory(client).pending_input
+
+
+def test_offline_revision_and_clarification(client):
+    first = query(client, "Suppose I take 2/3 of my remaining annual leave")
+    assert first["calculation"]["requested"] == 8
+    assert query(client, "Reduce it")["route"] == "quantity"
+    assert query(client, "two")["calculation"]["requested"] == 6
+    usage = query(
+        client, "What percentage of my allowance would I have consumed by then?"
+    )
+    assert usage["calculation"]["used_percent"] == "75"
+    comparison = query(client, "Compare my actual balance with the proposed one")
+    assert [x["requested"] for x in comparison["calculation"]["alternatives"]] == [0, 6]
+    assert query(client, "Try another two days")["calculation"]["requested"] == 8
+    revised = query(
+        client,
+        "Reduce that vacation by two days. What percentage will I have used by then?",
+    )
+    assert revised["calculation"]["used_percent"] == "75"
+    assert query(client, "Another day")["calculation"]["requested"] == 7
+    assert query(client, "Make it five instead")["calculation"]["requested"] == 5
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "My laptop opens public websites but our intranet won't load.",
+        "The laptop isn't broken. Public pages work but I can't reach internal applications.",
+        "Apparently my laptop loves YouTube but hates the company portal.",
+    ],
+)
+def test_no_damage_evidence(client, message):
+    answer = query(client, message)
+    assert answer["route"] == "clarify"
+    assert not answer["sources"] and "replacement" not in str(answer).lower()
+
+
+def test_offline_completed_steps(client):
+    answer = query(
+        client, "I checked my connection and reconnected the VPN but it's still down."
+    )
+    assert "trusted network" in answer["body"]
+    assert "reconnect" not in answer["body"].lower()
+    assert [s["id"] for s in answer["sources"]] == ["IT01-3.1"]

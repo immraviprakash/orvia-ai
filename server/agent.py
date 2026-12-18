@@ -33,6 +33,7 @@ from search import catalog, retrieve
 from semantics import Request
 from storage import PUBLIC, visitor
 from tickets import preview
+from triage import triage
 
 KEY = (
     configured(selected())
@@ -217,16 +218,22 @@ async def plan_turn(s):
             else None
         )
         start = time.perf_counter()
+        if advice is None:
+            advice = offline(q, memory, s.get("pending"))
         if isinstance(advice, Request):
             advice.incident.ground(q)
             p = build(q, memory, advice, s.get("pending"))
             if p.primary in IT or (p.primary == "ticket" and p.category == "IT"):
                 incident = incident_for(advice, memory)
-        elif advice:
+        elif not isinstance(advice, Plan):
             p = compile_plan(q, memory, advice)
         else:
-            p = offline(q, memory, s.get("pending"))
-            if KEY and p.primary in ("outside", "unknown", "clarify", "which"):
+            p = advice
+            if (
+                KEY
+                and not p.limit
+                and p.primary in ("outside", "unknown", "clarify", "which")
+            ):
                 p = Plan(primary="clarify", limit="provider")
         log(s, "Validated plan", start)
     if hint.get("draft") and p.primary not in ("blocked", "denied"):
@@ -246,6 +253,18 @@ async def plan_turn(s):
         )
     ):
         p = Plan(primary="denied")
+    if (
+        p.primary in ("device", "vpn", "account")
+        or "device" in p.evidence
+        or p.limit == "issue"
+        or (
+            not p.request
+            and p.primary in ("unknown", "clarify", "outside")
+            and not p.missing
+            and len(q) > 24
+        )
+    ):
+        p, incident = await asyncio.to_thread(triage, q, p, memory, incident)
     if p.primary in IT and not incident:
         incident = (
             memory.incident
@@ -289,6 +308,15 @@ def refusal(s):
         r"(?i)\b(thanks?|appreciat\w*|grateful|thx)\b", s["q"]
     ):
         return respond(s, "Have a great day.")
+    if (
+        s["route"] == "quantity"
+        and s.get("plan")
+        and s["plan"].operation in ("subtract", "add")
+    ):
+        verb = "shorten" if s["plan"].operation == "subtract" else "extend"
+        return respond(
+            s, f"By how many working days should I {verb} the proposed leave?"
+        )
     if s.get("plan") and s["plan"].limit in GAPS:
         return respond(s, GAPS[s["plan"].limit])
     if s.get("plan") and "unit" in s["plan"].missing:
@@ -339,6 +367,7 @@ async def gather(s):
             key in IT
             and saved
             and saved.topic == key
+            and not (p.request and "policy" in p.request.goals and p.reference == "new")
             and time.monotonic() - saved.saved_at < 300
         ):
             for prior in saved.sources:
@@ -364,7 +393,7 @@ async def gather(s):
             and "policy" in p.request.goals
             and p.employee == "none"
             and p.reference in ("new", "actual")
-            and not s["memory"].recent
+            and (not s["memory"].recent or p.reference == "new")
             else None
         )
         source = await asyncio.to_thread(
@@ -384,8 +413,10 @@ async def gather(s):
     hits = await asyncio.gather(*(lookup(k) for k in unique))
     evidence = {k: v for k, v in zip(unique, hits, strict=True) if v}
     if not balance and keys and not evidence and p.primary != "gap":
+        if p.primary in IT:
+            p.limit = "issue"
         return {
-            "route": "unknown",
+            "route": "clarify" if p.primary in IT else "unknown",
             "balance": {},
             "evidence": {},
             "activity": s["activity"],

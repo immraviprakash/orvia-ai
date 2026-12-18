@@ -241,7 +241,11 @@ async def compose(s, call):
         and not count
         and (
             form == "table"
-            or (form == "prose" and req.view == "both" and p.primary == "compare")
+            or (
+                form == "prose"
+                and req.view == "both"
+                and p.primary in ("compare", "scenario")
+            )
         )
     ):
         # Exact values have a fixed semantic order. Other requests (including

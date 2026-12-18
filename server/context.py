@@ -69,6 +69,7 @@ class Slot(BaseModel):
     kind: Literal["integer", "choice"] = "integer"
     unit: Literal["working_days", "choice", "reference"] = "working_days"
     choices: tuple[str, ...] = ()
+    operation: Literal["set", "add", "subtract"] = "set"
     proposed_days: int | None = Field(default=None, ge=1, le=366)
     cancel_ticket: bool = False
     expires: float = Field(default_factory=lambda: time.monotonic() + 300)
@@ -179,8 +180,12 @@ class Memory(BaseModel):
         state.updated = time.monotonic()
         state.pending_input = None
         state.intent = route
+        if p.limit == "access":
+            state.topic = "support"
         if route == "quantity":
-            state.pending_input = Slot()
+            state.pending_input = Slot(
+                operation=p.operation if p.operation in ("add", "subtract") else "set"
+            )
         if route in ("which", "holidays") or p.clarify:
             options = {
                 "which": ("balance", "carry"),

@@ -76,8 +76,8 @@ def candidates(q):
                     "fraction" if "/" in w else "ratio",
                     Fraction(int(a), int(b)),
                 )
-        elif w in ("a", "an") and after == "day":
-            values["a day"] = ("days", Fraction(1))
+        elif w in ("a", "an", "another") and after == "day":
+            values[f"{w} day"] = ("days", Fraction(1))
     return dict(list(values.items())[:12])
 
 
@@ -124,7 +124,7 @@ def resolve_changes(q, request, record, policy, memory):
     actual = record["granted"] - record["taken"]
     scenario = memory.scenario
     plan = scenario.requested_days if scenario else None
-    if request.reference == "actual":
+    if request.reference == "actual" and request.view != "both":
         plan = None
     elif request.reference in ("previous", "original") and scenario:
         plan = getattr(scenario, request.reference + "_days")
@@ -136,7 +136,16 @@ def resolve_changes(q, request, record, policy, memory):
         "proposal": plan,
         "remaining": max(0, actual - plan)
         if plan is not None
-        else (actual if request.reference in ("new", "actual", "pending") else None),
+        else (
+            actual
+            if request.reference in ("new", "actual", "pending")
+            or (
+                not scenario
+                and not memory.alternatives
+                and request.reference == "active"
+            )
+            else None
+        ),
         "original": scenario.original_days if scenario else None,
         "previous": scenario.previous_days if scenario else None,
     }
@@ -168,10 +177,14 @@ def resolve_changes(q, request, record, policy, memory):
             )
     if "compare" in request.goals:
         if request.view == "both":
-            if not results and plan:
+            # An actual baseline is never interchangeable with cached alternatives.
+            if not results:
+                if plan is None:
+                    raise Unresolved("baseline")
                 results = [plan]
-            if results and 0 not in results and len(results) < 4:
-                results.insert(0, 0)
+            results = list(dict.fromkeys([0, *results]))
+            if len(results) > 4:
+                raise Unresolved("choice")
         elif len(results) == 1 and not plan:
             results.insert(0, 0)
         elif len(results) == 1 and plan:

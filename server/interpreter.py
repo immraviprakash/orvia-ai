@@ -2,10 +2,12 @@
 
 import re
 
+from arithmetic import candidates
 from context import Memory
 from planning import Plan, sections, social, understand
 from providers import Suggestion
 from quantities import bare, calendar_period, extract, lex, resolve, ticket_number
+from semantics import Change, Observation, Presentation, Request
 
 
 def immediate(q, m):
@@ -39,10 +41,130 @@ def immediate(q, m):
             q,
             m,
             Suggestion(
-                intent="scenario", operation="set", operand=text, reference="pending"
+                intent="scenario",
+                operation=slot.operation,
+                operand=text,
+                reference="pending",
             ),
         )
     return None
+
+
+def relationship(terms):
+    if terms & {"reduce", "subtract", "fewer", "less", "decrease", "cut"}:
+        return "subtract"
+    if terms & {"add", "another", "increase", "more", "extra"}:
+        return "add"
+    return "set"
+
+
+def numerical_request(q, terms, m):
+    """Keep units and references intact for the same compiler used by Gemini."""
+    actual = bool(terms & {"actual", "recorded", "real", "today"})
+    compare = bool(terms & {"compare", "comparison", "versus", "vs", "difference"})
+    usage = bool(
+        terms & {"used", "consumed", "usage", "consumption", "taken"}
+        and terms
+        & {
+            "percent",
+            "percentage",
+            "ratio",
+            "total",
+            "much",
+            "portion",
+            "share",
+            "fraction",
+            "%",
+        }
+    )
+    candidates_here = candidates(q)
+    edits = []
+    ref = "actual" if actual else "new"
+    view = "auto"
+    relation = relationship(terms)
+    if (
+        m.scenario
+        and not candidates_here
+        and terms & {"reduce", "decrease", "subtract", "increase", "add"}
+    ):
+        return Plan(primary="quantity", operation=relation)
+    if compare:
+        if not m.scenario and not m.alternatives and not candidates_here:
+            return None
+        goals = ["compare"]
+        if "previous" in terms or "prior" in terms:
+            ref = "previous"
+        if actual or (
+            m.scenario and ref == "new" and not terms & {"options", "alternatives"}
+        ):
+            view = "both"
+        # A pronoun such as "the proposed one" isn't an explicit duration.
+        for amount, (unit, _) in candidates_here.items():
+            if unit == "days" and amount == "one" and not terms & {"day", "days"}:
+                continue
+            edits.append(
+                Change(
+                    amount=amount,
+                    unit=unit,
+                    base="available" if unit != "days" else "literal",
+                    action="set",
+                )
+            )
+        if len(edits) > 4:
+            return Plan(primary="clarify", limit="choice")
+        if len(edits) > 1 and not actual:
+            view = "auto"
+    elif usage and not candidates_here:
+        goals = ["usage"]
+        if (
+            m.scenario
+            and not actual
+            and (m.projected_focus or terms & {"then", "would", "after", "projected"})
+        ):
+            ref, view = "active", "projected"
+    elif len(candidates_here) == 1 and (
+        relation != "set" or terms & {"of", "take", "taking", "use", "halve", "double"}
+    ):
+        amount, (unit, _) = next(iter(candidates_here.items()))
+        if unit == "days" and not (usage or amount.endswith(" day")):
+            return None
+        if unit != "days" and re.search(
+            r"\b" + re.escape(amount) + r"\s+(?:a\s+)?days?\b", " ".join(lex(q))
+        ):
+            return Plan(primary="invalid")
+        base = "available"
+        if terms & {"entitlement", "grant"}:
+            base = "grant"
+        elif m.scenario and not terms & {"available", "balance", "unused"}:
+            base = "remaining" if terms & {"left", "remaining"} else "proposal"
+        operation = "set" if unit == "days" else "portion_of"
+        if "to " + amount not in " ".join(lex(q)) and relation != "set":
+            operation = "decrease_by" if relation == "subtract" else "increase_by"
+        if operation in ("increase_by", "decrease_by"):
+            base = "proposal"
+        elif unit == "days":
+            base = "literal"
+        edits = [Change(amount=amount, unit=unit, base=base, action=operation)]
+        goals = ["simulate", "usage"] if usage else ["simulate"]
+    else:
+        return None
+    request = Request(
+        topic="annual",
+        scope="self",
+        goals=goals,
+        changes=edits,
+        reference=ref,
+        view=view,
+        target="usage" if usage else "remaining",
+        period="",
+        missing="",
+        evidence=[],
+        presentation=Presentation(form="prose", count="", depth="normal"),
+        incident=Observation(
+            symptom="", attempts=[], remove=[], outcome="", environment="", impact=""
+        ),
+    )
+    return request
 
 
 def local_proposal(q, m, pending):
@@ -68,8 +190,6 @@ def local_proposal(q, m, pending):
             return None
         if "password" not in terms and "account" not in terms:
             return Suggestion(intent="reset", reset=True)
-    if annual and "actual" in terms and "balance" in terms:
-        return Suggestion(intent="balance", reference="actual")
     if slot and slot.field == "option" and ("first" in terms or "second" in terms):
         return Suggestion(
             intent="clarify",
@@ -93,6 +213,11 @@ def local_proposal(q, m, pending):
     }:
         return None
     if annual:
+        numerical = numerical_request(q, terms, m)
+        if numerical:
+            return numerical
+        if "actual" in terms and "balance" in terms:
+            return Suggestion(intent="balance", reference="actual")
         if "options" in terms:
             return Suggestion(intent="options")
         if "salary" in terms and m.scenario:
@@ -133,10 +258,20 @@ def local_proposal(q, m, pending):
                 return Suggestion(intent="quantity")
         operation = "set"
         if m.scenario or prior:
-            if terms & {"add", "another", "increase", "more", "extra"}:
-                operation = "add"
-            if terms & {"reduce", "subtract", "fewer", "less", "decrease"}:
-                operation = "subtract"
+            operation = relationship(terms)
+            if (
+                "to" in words[: operand.index]
+                and operation != "set"
+                and words[operand.index - 1] == "to"
+            ):
+                operation = "set"
+            if (
+                slot
+                and slot.field == "requested_days"
+                and slot.operation != "set"
+                and not terms & {"instead", "to"}
+            ):
+                operation = slot.operation
         extra = []
         if terms & {"pay", "paying", "fee", "cost", "salary"}:
             extra.append("payment")
@@ -381,6 +516,8 @@ def offline(q, m, pending):
             plan.operation = "cancel_ticket"
         return plan
     proposal = local_proposal(q, m, pending)
+    if isinstance(proposal, (Plan, Request)):
+        return proposal
     if proposal:
         return compile_plan(q, m, proposal)
     plan = understand(

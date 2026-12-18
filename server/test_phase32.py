@@ -499,3 +499,108 @@ def test_internal_issue_draft_never_allows_external_transfers(q):
     from privacy import unsafe_input
 
     assert unsafe_input(q, incident=True)
+
+
+def test_active_revision_and_actual_baseline(flow):
+    flow(
+        "Use two thirds of my remaining leave",
+        plan(
+            ["simulate"],
+            changes=[edit("two thirds", "fraction", "available", "portion_of")],
+        ),
+    )
+    revised = flow(
+        "Trim the vacation by two days and show total usage",
+        plan(
+            ["usage"],
+            changes=[edit("two", "days", "proposal", "decrease_by")],
+            target="usage",
+            ref="active",
+            view="projected",
+            missing="baseline",
+        ),
+    )
+    assert revised["calculation"]["requested"] == 6
+    assert revised["calculation"]["consumed"] == 18
+    assert revised["calculation"]["used_percent"] == "75"
+    flow("Contrast 3 and 9 days", plan(["compare"], changes=[edit("3"), edit("9")]))
+    baseline = flow(
+        "Put the recorded balance alongside that plan",
+        plan(
+            ["compare"], target="balance", view="both", ref="actual", missing="choice"
+        ),
+    )
+    assert baseline["table"]["columns"][1:] == ["Actual", "Projected"]
+    assert [x["requested"] for x in baseline["calculation"]["alternatives"]] == [0, 6]
+    actual = flow(
+        "What do my records say?", plan(["balance"], view="actual", target="balance")
+    )
+    assert actual["calculation"]["remaining"] == 12
+    prev = flow("Show the earlier proposal", plan(["simulate"], ref="previous"))
+    assert prev["calculation"]["requested"] == 8
+    plus = flow(
+        "One extra day on the active plan",
+        plan(["simulate"], changes=[edit("one", "days", "proposal", "increase_by")]),
+    )
+    assert plus["calculation"]["requested"] == 7
+
+
+def test_unrelated_hardware_advice_is_rejected(flow):
+    failure = flow(
+        "My laptop can load public websites but internal company apps won't open",
+        plan(["diagnose"], "device", target="issue", event={"symptom": "unavailable"}),
+    )
+    assert failure["route"] == "clarify" and "VPN" in failure["headline"]
+    assert not failure["sources"]
+    result = flow(
+        "I checked the internet and reconnected the VPN already.",
+        plan(
+            ["diagnose"],
+            "vpn",
+            target="issue",
+            event={"attempts": ["connection", "profile"]},
+        ),
+    )
+    assert "reconnect" not in result["body"].lower()
+    assert [s["id"] for s in result["sources"]] == ["IT01-3.1"]
+
+
+def test_planner_replay(flow):
+    """Reproduce the operations from the live probes without more cloud calls."""
+    first = flow(
+        "Consider two thirds of my remaining annual leave",
+        plan(
+            ["simulate", "usage"],
+            ref="active",
+            view="projected",
+            changes=[edit("two thirds", "fraction", "remaining", "portion_of")],
+        ),
+    )
+    assert first["calculation"]["requested"] == 8
+    revised = flow(
+        "Shorten that break by two days and show my usage",
+        plan(
+            ["simulate", "usage", "compare"],
+            ref="active",
+            view="both",
+            changes=[edit("two", "days", "proposal", "decrease_by")],
+        ),
+    )
+    assert revised["calculation"]["requested"] == 6
+    assert revised["calculation"]["consumed"] == 18
+    assert revised["calculation"]["used_percent"] == "75"
+    follow = flow(
+        "What share will I have used by then?",
+        plan(["usage"], target="usage", ref="active", view="projected"),
+    )
+    assert follow["calculation"]["consumed"] == 18
+    paired = flow(
+        "How would that look against my balance today?",
+        plan(
+            ["balance", "simulate", "compare"],
+            target="balance",
+            ref="active",
+            view="both",
+        ),
+    )
+    assert [x["requested"] for x in paired["calculation"]["alternatives"]] == [0, 6]

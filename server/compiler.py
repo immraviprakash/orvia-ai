@@ -5,7 +5,7 @@ import time
 
 from arithmetic import Unresolved, grounded
 from context import Incident
-from interpreter import compile_plan
+from interpreter import compile_plan, relationship
 from planning import Plan, sections
 from providers import Suggestion
 from quantities import calendar_period, lex, literal, ticket_number
@@ -17,6 +17,12 @@ def incident_for(r, m):
     service = (
         r.topic if r.topic in IT else (m.incident.service if m.incident else "support")
     )
+    if (
+        r.topic == "support"
+        and "diagnose" in r.goals
+        and len(set(r.evidence) & IT) == 1
+    ):
+        service = next(iter(set(r.evidence) & IT))
     old = m.incident
     if (
         not old
@@ -158,8 +164,14 @@ def build(q, m, r, pending):
         and not goals & {"simulate", "reserve", "compare", "minimum"}
         and r.objective == "observe"
     ):
-        # Numbers supplied as context for an observation are not an edit.
-        r = r.model_copy(update={"changes": []})
+        # A grounded delta edits a proposal even if the requested output is usage.
+        if leave_target and any(
+            ch.action in ("increase_by", "decrease_by", "portion_of", "restore")
+            for ch in r.changes
+        ):
+            goals.add("simulate")
+        else:
+            r = r.model_copy(update={"changes": []})
     if (
         leave_target
         and (r.view == "actual" or r.reference == "actual" and r.view == "auto")
@@ -171,6 +183,27 @@ def build(q, m, r, pending):
             goals.add("balance")
     if r.view == "both" and leave_target:
         goals.add("compare")
+    if (
+        "compare" in goals
+        and leave_target
+        and (r.reference == "actual" or r.view == "actual")
+        and scenario
+    ):
+        r = r.model_copy(update={"view": "both"})
+    if (
+        "compare" in goals
+        and r.view == "both"
+        and scenario
+        and r.missing in ("baseline", "choice", "quantity")
+    ):
+        r = r.model_copy(update={"missing": ""})
+    if (
+        scenario
+        and r.changes
+        and r.missing == "baseline"
+        and all(c.base == "proposal" for c in r.changes)
+    ):
+        r = r.model_copy(update={"missing": ""})
     projection = leave_target and (
         r.view == "projected"
         or r.view == "auto"
@@ -224,7 +257,9 @@ def build(q, m, r, pending):
     if r.missing in ("year", "holidays"):
         return direct(r.missing)
     if r.missing == "quantity" and not r.changes and not goals & {"minimum", "options"}:
-        return direct("quantity")
+        return direct(
+            "quantity", operation=relationship(set(lex(q))) if scenario else "set"
+        )
     if r.missing in ("baseline", "unit", "choice", "issue") or goal == "clarify":
         return direct("clarify", limit=r.missing)
     if r.missing == "policy" and not r.evidence:
@@ -297,7 +332,6 @@ def build(q, m, r, pending):
         and "compare" in goals
         and len(r.changes) == 1
         and bool(scenario)
-        and r.view != "both"
     )
     if compare_revision:
         goals.remove("compare")
@@ -423,13 +457,21 @@ def build(q, m, r, pending):
         route == "compare"
         and scenario
         and not r.changes
-        and not m.alternatives
         and r.reference == "previous"
         and scenario.previous_days
         and r.view != "both"
     ):
         p.alternatives = [scenario.previous_days, scenario.requested_days]
-    elif route == "compare" and scenario and not r.changes and not m.alternatives:
+    elif (
+        route == "compare"
+        and scenario
+        and not r.changes
+        and (
+            not m.alternatives
+            or r.view == "both"
+            or (leave_target and r.target != "difference" and r.reference == "active")
+        )
+    ):
         p.request = r.model_copy(update={"view": "both"})
     if route == "scenario" and not r.changes:
         choices = {

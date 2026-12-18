@@ -12,6 +12,8 @@ GAPS = {
     "weekends": "The policy does not specify which weekends count as working days. Your team schedule is needed.",
     "schedule": "I don’t have your working schedule. HR can confirm which dates count as leave.",
     "calendar": "I can’t verify specific dates without the office holiday calendar and your working schedule.",
+    "access": "Does the company VPN connect, and do the internal apps time out or show a sign-in or permission error?",
+    "device": "What happens when you use the device? Is there physical damage, or does a particular app or connection fail?",
     "issue": "Which service is affected, and what happens when you try to use it?",
     "baseline": "Which amount should I use as the starting point?",
     "choice": "Which two options would you like me to compare?",
