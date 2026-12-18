@@ -9,10 +9,14 @@ from psycopg.types.json import Jsonb
 from tokenizers import Tokenizer
 
 from privacy import clean, unsafe
+from storage import PUBLIC
 from storage import connect as db
 
 opts = ort.SessionOptions()
-opts.intra_op_num_threads = 2
+opts.intra_op_num_threads = 1 if PUBLIC else 2
+if PUBLIC:
+    opts.enable_cpu_mem_arena = False
+    opts.enable_mem_pattern = False
 model = ort.InferenceSession("model.onnx", opts)
 tok = Tokenizer.from_file("tokenizer.json")
 tok = tok.compile()

@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: orvia-ai
+    runtime: docker
+    region: singapore
+    plan: free
+    dockerfilePath: ./Dockerfile.portfolio
+    dockerContext: .
+    autoDeployTrigger: "off"
+    healthCheckPath: /api/health
+    envVars:
+      - key: ORVIA_WORKSPACE_URL
+        sync: false
+      - key: ORVIA_RECORDS_URL
+        sync: false
+      - key: GEMINI_DAILY_LIMIT
+        value: "0"
+      - key: GROQ_DAILY_LIMIT
+        value: "0"

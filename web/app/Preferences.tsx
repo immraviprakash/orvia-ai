@@ -5,6 +5,7 @@ export type Choices = Pick<Profile, "appearance" | "muted" | "readTyped">;
 
 export function applyTheme(mode: Choices["appearance"]) {
   document.documentElement.dataset.theme = mode;
+  if (process.env.NEXT_PUBLIC_PORTFOLIO === "1") return;
   try {
     localStorage.setItem("orvia.appearance", mode);
   } catch {

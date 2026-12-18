@@ -200,6 +200,10 @@ async function post(
   });
   if (res.status === 401 && path !== "login")
     window.dispatchEvent(new Event("expired"));
+  if (res.status === 429 && process.env.NEXT_PUBLIC_PORTFOLIO === "1")
+    throw Error(audio
+      ? "Transcription is temporarily unavailable. You can type your question."
+      : "Demo busy. Please retry in a minute.");
   if (!res.ok)
     throw Error(
       res.status === 401
@@ -211,7 +215,7 @@ async function post(
               ? "No clear speech detected. Please try again."
               : "Please try a clear, shorter question."
             : res.status === 502
-              ? "Transcription failed. Check the key and try again."
+              ? "Transcription failed. Try a shorter question."
               : "Service unavailable. Please try again.",
     );
   return res.json();
@@ -605,7 +609,8 @@ export default function Page() {
   useEffect(() => {
     const start = setTimeout(() => init(), 0);
     const timer = setInterval(() => {
-      if (!document.hidden) void check();
+      if (process.env.NEXT_PUBLIC_PORTFOLIO !== "1" && !document.hidden)
+        void check();
     }, 30000);
     const bc = new BroadcastChannel("orvia-session");
     channel.current = bc;
@@ -783,7 +788,7 @@ export default function Page() {
       if (controller.signal.aborted) return;
       const msg = (e as Error).message;
       settle({
-        failure: msg.includes("Session expired")
+        failure: msg.includes("Session expired") || msg.startsWith("Demo busy")
           ? msg
           : action
             ? "I couldn’t verify the result. Retry to check the same request."
@@ -840,7 +845,9 @@ export default function Page() {
     report("");
     if (!live) {
       report(
-        "Voice input needs GROQ_API_KEY in the server .env file. You can still type and replay answers.",
+        process.env.NEXT_PUBLIC_PORTFOLIO === "1"
+          ? "Voice input is off for this demo. You can still type and replay answers."
+          : "Voice input needs GROQ_API_KEY in the server .env file. You can still type and replay answers.",
       );
       return;
     }
@@ -867,7 +874,7 @@ export default function Page() {
     } catch {
       if (epoch === generation.current)
         report(
-          "Microphone unavailable. Allow access on localhost in Chrome or Edge, then retry.",
+          "Microphone unavailable. Allow microphone access in Chrome or Edge, then retry.",
         );
     } finally {
       if (epoch === generation.current) wait("");
@@ -1294,7 +1301,11 @@ export default function Page() {
             </button>
           </>
         ) : (
-          <p role="status">Opening your workspace…</p>
+          <p role="status">
+            {process.env.NEXT_PUBLIC_PORTFOLIO === "1"
+              ? "Opening the demo… The first visit may take a minute."
+              : "Opening your workspace…"}
+          </p>
         )}
       </div>
     );
@@ -1434,7 +1445,10 @@ export default function Page() {
           >
             <Menu />
           </IconButton>
-          <strong>{title}</strong>
+          <strong>
+            {process.env.NEXT_PUBLIC_PORTFOLIO === "1" && "Demo · "}
+            {title}
+          </strong>
           <span role="status" className={online ? "on" : ""}>
             {online ? "Connected" : "Offline"}
           </span>

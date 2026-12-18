@@ -50,6 +50,7 @@ coverage/
 *.sql
 !server/init.sql
 !server/demo.sql
+!server/portfolio.sql
 backups/
 data/
 playwright-report/

@@ -85,7 +85,17 @@ def selected():
     return os.getenv("LLM_PROVIDER", "gemini").lower()
 
 
+class BudgetExceeded(ValueError):
+    pass
+
+
+def daily_limit(name):
+    return max(0, int(os.getenv(name.upper() + "_DAILY_LIMIT", "0")))
+
+
 def configured(name):
+    if os.getenv("ORVIA_MODE") == "portfolio" and not daily_limit(name):
+        return False
     return name in ("groq", "gemini") and bool(
         os.getenv(name.upper() + "_API_KEY", "").strip()
     )
@@ -146,7 +156,27 @@ async def provider(path, service="groq", **kwargs):
     async with httpx.AsyncClient(
         timeout=20 if path.startswith("audio/") else 16 if stage == "plan" else 8
     ) as c:
+        if os.getenv("ORVIA_MODE") == "portfolio":
+            from psycopg import Error
+
+            from storage import connect
+
+            try:
+                with connect() as conn:
+                    allowed = conn.execute(
+                        "select reserve_call(%s,%s)", (service, daily_limit(service))
+                    ).fetchone()[0]
+            except Error:
+                allowed = False
+            if not allowed:
+                raise BudgetExceeded("Provider budget unavailable")
         r = await c.post(url, headers=headers, **kwargs)
+        if (
+            r.status_code == 429
+            and path.startswith("audio/")
+            and os.getenv("ORVIA_MODE") == "portfolio"
+        ):
+            raise BudgetExceeded("Transcription rate limited")
         r.raise_for_status()
         data = r.json()
     if service == "gemini":

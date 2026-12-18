@@ -1,0 +1,28 @@
+FROM node:24-alpine AS build
+WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1
+COPY web/package*.json ./
+RUN npm ci
+COPY web/app ./app
+COPY web/tsconfig.json web/next.config.mjs ./
+COPY web/public ./public
+ENV NEXT_PUBLIC_PORTFOLIO=1
+RUN npm run build
+
+FROM python:3.12-slim
+WORKDIR /app
+COPY server/requirements.* ./
+RUN pip install --no-cache-dir -r requirements.txt
+ENV PYTHONDONTWRITEBYTECODE=1
+RUN python -c "import urllib.request as u; root='https://huggingface.co/Xenova/all-MiniLM-L6-v2/resolve/751bff37182d3f1213fa05d7196b954e230abad9/'; u.urlretrieve(root+'tokenizer.json','tokenizer.json'); u.urlretrieve(root+'onnx/model_quantized.onnx','model.onnx')"
+COPY --chmod=644 server/*.py ./
+COPY server/policies ./policies
+COPY server/*.sql ./
+
+RUN test -s /etc/ssl/certs/ca-certificates.crt
+COPY --from=build /app/out /site
+ENV ORVIA_MODE=portfolio ORVIA_PROJECT=orvia HTTPS_ONLY=true \
+    OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 TOKENIZERS_PARALLELISM=false \
+    MALLOC_ARENA_MAX=2 STT_MODEL=whisper-large-v3-turbo GEMINI_MODEL=gemini-3.1-flash-lite
+USER 65534:65534
+CMD ["python", "portfolio_start.py"]

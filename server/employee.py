@@ -1,4 +1,5 @@
 import hmac
+import os
 from pathlib import Path
 from typing import Literal
 from uuid import UUID
@@ -7,19 +8,21 @@ from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 
 from privacy import clean, unsafe
-from storage import connect
+from storage import PUBLIC, connect, visitor
 
-key = Path("/auth/token")
-if len(key.read_text().strip()) < 32:
+key = os.environ["ORVIA_INTERNAL"] if PUBLIC else Path("/auth/token").read_text()
+if len(key.strip()) < 32:
     raise RuntimeError("Missing service credential")
 service = FastMCP(
     "Orvia records",
-    host="0.0.0.0",
+    host="127.0.0.1" if PUBLIC else "0.0.0.0",
+    log_level="CRITICAL" if PUBLIC else "INFO",
     port=8001,
     stateless_http=True,
     json_response=True,
     transport_security=TransportSecuritySettings(
-        enable_dns_rebinding_protection=True, allowed_hosts=["mcp:8001"]
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=["127.0.0.1:8001" if PUBLIC else "mcp:8001"],
     ),
 )
 
@@ -27,9 +30,14 @@ service = FastMCP(
 def principal():
     request = service.get_context().request_context.request
     if not hmac.compare_digest(
-        request.headers.get("authorization", ""), "Bearer " + key.read_text()
+        request.headers.get("authorization", ""), "Bearer " + key
     ):
         raise ValueError("Denied")
+    if PUBLIC:
+        scope = request.headers.get("x-visitor")
+        if not scope:
+            raise ValueError("Denied")
+        visitor.set(scope)
     owner = request.headers.get("x-owner")
     with db() as c:
         if not c.execute(

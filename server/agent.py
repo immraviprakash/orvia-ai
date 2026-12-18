@@ -31,6 +31,7 @@ from providers import configured, provider, selected, suggest
 from scenarios import explain, forecast
 from search import catalog, retrieve
 from semantics import Request
+from storage import PUBLIC, visitor
 from tickets import preview
 
 KEY = (
@@ -111,13 +112,20 @@ class State(TypedDict, total=False):
 
 async def tool(owner, name, args):
     headers = {
-        "Authorization": "Bearer " + Path("/auth/token").read_text(),
+        "Authorization": "Bearer "
+        + (os.environ["ORVIA_INTERNAL"] if PUBLIC else Path("/auth/token").read_text()),
         "x-owner": owner,
+        **({"x-visitor": visitor.get()} if PUBLIC else {}),
     }
     async with (
-        asyncio.timeout(7),
-        httpx.AsyncClient(headers=headers, timeout=5) as c,
-        streamable_http_client("http://mcp:8001/mcp", http_client=c) as (r, w, _),
+        asyncio.timeout(15 if PUBLIC else 7),
+        httpx.AsyncClient(
+            headers=headers, timeout=13 if PUBLIC else 5, trust_env=False
+        ) as c,
+        streamable_http_client(
+            "http://127.0.0.1:8001/mcp" if PUBLIC else "http://mcp:8001/mcp",
+            http_client=c,
+        ) as (r, w, _),
         ClientSession(r, w) as session,
     ):
         await session.initialize()

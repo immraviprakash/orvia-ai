@@ -1,0 +1,41 @@
+name: orvia-qa-portfolio
+x-app: &app
+  image: orvia-qa-portfolio618
+  environment:
+    ORVIA_PROJECT: orvia-qa-portfolio
+  networks: [qa]
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+    tmpfs: [/var/lib/postgresql/data]
+    networks: [qa]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 2s
+      retries: 30
+  migrate:
+    <<: *app
+    build:
+      context: .
+      dockerfile: Dockerfile.portfolio
+    command: ["python", "portfolio_migrate.py"]
+    depends_on:
+      db:
+        condition: service_healthy
+  app:
+    <<: *app
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpus: 0.1
+  check:
+    <<: *app
+    profiles: [test]
+    command: ["python", "portfolio_check.py"]
+networks:
+  qa:
+    internal: true

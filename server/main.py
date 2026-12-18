@@ -17,9 +17,14 @@ from pydantic import BaseModel, Field
 from agent import messages, titles, tool, workflow
 from context import Memory
 from privacy import clean, unsafe
-from providers import configured, provider, selected
+from providers import BudgetExceeded, configured, provider, selected
 from search import catalog, db
-from storage import MODE, PROJECT, hash_password, verify
+from storage import MODE, PROJECT, PUBLIC, QA, hash_password, verify, visitor
+
+if PUBLIC:
+    from fastapi.staticfiles import StaticFiles
+
+    import portfolio
 
 KEY = configured("groq") and os.getenv("STT_PROVIDER", "groq") == "groq"
 
@@ -39,6 +44,16 @@ async def invalid_request(_request: Request, _error: RequestValidationError):
 
 @app.middleware("http")
 async def protect(req: Request, next):
+    if PUBLIC:
+        try:
+            return await portfolio.protect(
+                req, next, sessions.get(req.cookies.get(cookie))
+            )
+        except Exception as error:  # noqa: BLE001 - never log DB errors or request content
+            print("Request unavailable", type(error).__name__, flush=True)
+            return JSONResponse(
+                {"detail": "Service unavailable. Please retry."}, status_code=503
+            )
     if req.method != "GET":
         if (
             req.headers.get("origin")
@@ -63,6 +78,8 @@ async def protect(req: Request, next):
 
 @app.get("/api/health")
 def health():
+    if PUBLIC:
+        return {"ok": True}
     with db() as c:
         count = c.execute("select count(*) from chunks").fetchone()[0]
     if not count:
@@ -75,7 +92,7 @@ def health():
 
 
 cookie = "orvia_" + PROJECT + "_" + MODE
-secure = os.getenv("HTTPS_ONLY", "false") == "true"
+secure = not QA if PUBLIC else os.getenv("HTTPS_ONLY", "false") == "true"
 attempts = deque()
 dummy = hash_password(secrets.token_urlsafe()) if MODE == "authenticated" else None
 
@@ -90,7 +107,8 @@ def current(req, bootstrap=False):
             "x-session-tag",
             None
             if (
-                MODE == "authenticated"
+                PUBLIC
+                or MODE == "authenticated"
                 or req.headers.get("origin")
                 or req.headers.get("sec-fetch-site")
             )
@@ -99,6 +117,8 @@ def current(req, bootstrap=False):
         != row["tag"]
     ):
         raise HTTPException(401)
+    if PUBLIC:
+        visitor.set(row["visitor"])
     return row
 
 
@@ -120,6 +140,26 @@ def profile(owner):
 
 
 def describe(row):
+    if PUBLIC:
+        prefs = row["prefs"].get(row["owner"], {})
+        return {
+            "mode": "demo",
+            "portfolio": True,
+            "tag": row["tag"],
+            "owner": row["owner"],
+            "name": row["names"][row["owner"]],
+            "email": None,
+            "muted": False,
+            "appearance": "light",
+            "readTyped": False,
+            **prefs,
+            "choices": [
+                {"owner": key, "name": value} for key, value in row["names"].items()
+            ],
+            "live": bool(KEY),
+            "expiry": row["ttl"],
+            "clipSeconds": CLIP_SECONDS,
+        }
     owner, name, email, muted, appearance, typed = profile(row["owner"])
     choices = []
     if MODE == "demo":
@@ -146,10 +186,15 @@ def describe(row):
     }
 
 
-def issue(req, res, owner):
+def issue(req, res, owner, names=None):
+    previous = sessions.get(req.cookies.get(cookie)) or {}
+    if previous.get("ttl", 0) <= time.time():
+        previous = {}
     for key in list(sessions):
         if key == req.cookies.get(cookie) or sessions[key]["ttl"] < time.time():
             sessions.pop(key, None)
+    if PUBLIC and len(sessions) >= 96:
+        raise HTTPException(429, "Demo busy. Please retry later.")
     sid = secrets.token_urlsafe()
     sessions[sid] = {
         "owner": owner,
@@ -158,6 +203,16 @@ def issue(req, res, owner):
         "threads": {},
         "lock": asyncio.Lock(),
     }
+    if PUBLIC:
+        sessions[sid].update(
+            visitor=previous.get("visitor") or secrets.token_hex(32),
+            prefs=previous.get("prefs", {}),
+            names=names,
+            ttl=previous.get("ttl", sessions[sid]["ttl"]),
+        )
+        asyncio.get_running_loop().call_later(
+            max(0, sessions[sid]["ttl"] - time.time()), sessions.pop, sid, None
+        )
     res.set_cookie(
         cookie,
         sid,
@@ -175,11 +230,17 @@ async def me(req: Request):
     try:
         return describe(current(req, True))
     except HTTPException:
-        return {"mode": MODE}
+        return {"mode": "demo" if PUBLIC else MODE}
 
 
 @app.post("/api/session")
 async def session(identity: Identity, req: Request, res: Response):
+    if PUBLIC:
+        names = await asyncio.to_thread(portfolio.profiles)
+        owner = identity.owner or "E102"
+        if owner not in names:
+            raise HTTPException(403)
+        return issue(req, res, owner, names)
     if MODE != "demo":
         raise HTTPException(403)
     with db() as c:
@@ -233,6 +294,10 @@ class Preferences(BaseModel):
 @app.post("/api/preferences")
 async def preferences(req: Request, data: Preferences):
     actor = current(req)
+    if PUBLIC:
+        changes = data.model_dump(exclude_none=True)
+        actor["prefs"].setdefault(actor["owner"], {}).update(changes)
+        return changes
     with db() as c:
         c.execute(
             """update accounts set muted=coalesce(%s,muted),
@@ -596,7 +661,12 @@ async def ask(a: Ask, req: Request):
 async def voice(thread: str, req: Request, review: bool = False):
     current(req)
     if not KEY:
-        raise HTTPException(503, "Set GROQ_API_KEY to enable transcription.")
+        raise HTTPException(
+            503,
+            "Voice unavailable."
+            if PUBLIC
+            else "Set GROQ_API_KEY to enable transcription.",
+        )
     mime = req.headers.get("content-type", "").split(";")[0].lower()
     if not mime.startswith("audio/"):
         raise HTTPException(415)
@@ -606,6 +676,8 @@ async def voice(thread: str, req: Request, review: bool = False):
     audio = await req.body()
     if not 1 <= len(audio) <= 5000000:
         raise HTTPException(413)
+    if PUBLIC:
+        portfolio.validate_audio(ext, audio)
     try:
         result = await provider(
             "audio/transcriptions",
@@ -638,8 +710,16 @@ async def voice(thread: str, req: Request, review: bool = False):
                 "uncertain": any(x.get("avg_logprob", 0) < -0.8 for x in segments),
             }
         a = Ask(thread=thread, q=transcript)
+    except BudgetExceeded:
+        raise HTTPException(
+            429, "Transcription unavailable. Please type your question."
+        ) from None
     except (httpx.HTTPError, KeyError, ValueError, TimeoutError, TypeError):
         raise HTTPException(
             502, "Unable to transcribe audio. Try a shorter question."
         ) from None
     return await run(req, a)
+
+
+if PUBLIC:
+    app.mount("/", StaticFiles(directory="/site", html=True))

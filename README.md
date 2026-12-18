@@ -84,6 +84,10 @@ The same [Windows helper](provision.ps1) command works in CMD after startup. It 
 
 On Linux or macOS export `ORVIA_MODE=authenticated` and `WEB_PORT=3011` in the new terminal. Use the same startup command and run `docker compose -p orvia-ai-auth run --rm --no-deps migrate python migrate.py provision` interactively. Characters remain invisible. Stop with `docker compose -p orvia-ai-auth stop`. Keep each installation's project name and mode stable.
 
+## Portfolio deployment
+
+For a public demonstration, use the [Render and Neon setup guide](docs/portfolio.md). The optional [portfolio image](Dockerfile.portfolio) serves the static frontend and API together, keeps MCP private and isolates each visitor’s fictional workspace. Provider calls are disabled by default. The guide includes offline QA, a separate database migration, masked Windows prompts, required environment settings and cost limits.
+
 ## Architecture
 
 The [LangGraph workflow](server/agent.py) selects branches per turn. A refusal can finish before any provider call. An authorised question may combine policy and record evidence. A model can propose an interpretation, while the service checks the actor, validates the plan and computes numbers in Python.
@@ -206,6 +210,6 @@ For a deliberate live evaluation, launch a separate disposable QA project with c
 
 ## Limitations and next steps
 
-This is a local demonstration with fictional 2026 records and a mock service desk. Leave planning does not book time off. Restarting the API ends sessions and pending previews. Saved conversations remain, but live reasoning context expires. Ticket receipts support retries. If a connection fails after a tool commits and before history is saved, check **My tickets** before opening another request.
+This is a demonstration with fictional 2026 records and a mock service desk. Leave planning does not book time off. Restarting the API ends sessions and pending previews. Local saved conversations remain, but live reasoning context expires. Portfolio visits expire after an hour or a service restart. Ticket receipts support retries. If a connection fails after a tool commits and before history is saved, check **My tickets** before opening another request.
 
 Real deployment would need managed identity, encrypted transport, retention controls, provider privacy review, monitoring, recovery drills and reconciliation between tool commits and conversation history.
