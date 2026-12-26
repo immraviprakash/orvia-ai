@@ -92,6 +92,8 @@ def numerical_request(q, terms, m):
         if not m.scenario and not m.alternatives and not candidates_here:
             return None
         goals = ["compare"]
+        if "current" in terms:
+            view = "both"
         if "previous" in terms or "prior" in terms:
             ref = "previous"
         if actual or (
@@ -159,7 +161,9 @@ def numerical_request(q, terms, m):
         period="",
         missing="",
         evidence=[],
-        presentation=Presentation(form="prose", count="", depth="normal"),
+        presentation=Presentation(
+            form="table" if "table" in terms else "prose", count="", depth="normal"
+        ),
         incident=Observation(
             symptom="", attempts=[], remove=[], outcome="", environment="", impact=""
         ),

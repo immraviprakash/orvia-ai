@@ -604,3 +604,28 @@ def test_planner_replay(flow):
         ),
     )
     assert [x["requested"] for x in paired["calculation"]["alternatives"]] == [0, 6]
+
+
+@pytest.mark.parametrize("missing", ["", "quantity"])
+def test_balance_and_expiry_are_one_observation(flow, missing):
+    answer = flow(
+        "How much annual leave is left and how much would lapse at year end?",
+        plan(
+            ["balance", "compare"],
+            target="expiry",
+            view="both",
+            ref="actual",
+            missing=missing,
+        ),
+    )
+    assert answer["route"] == "combined"
+    assert answer["chart"] == {"left": 12, "carry": 5, "expire": 7, "year": 2026}
+    assert {s["id"] for s in answer["sources"]} == {"HR01-4.2", "balance"}
+    comparison = flow(
+        "What if I took six days off? Compare both balances in a table.",
+        plan(["simulate", "compare"], changes=[edit("six")], view="both", form="table"),
+    )
+    assert [x["remaining"] for x in comparison["calculation"]["alternatives"]] == [
+        12,
+        6,
+    ]

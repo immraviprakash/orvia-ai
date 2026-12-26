@@ -181,6 +181,29 @@ def build(q, m, r, pending):
         if "simulate" in goals:
             goals.discard("simulate")
             goals.add("balance")
+    # Several metrics on a single record do not establish a second scenario.
+    # Normalize before missing-slot checks and before selecting capabilities.
+    if (
+        "balance" in goals
+        and r.objective == "observe"
+        and (
+            r.target in ("expiry", "carry") or "carry" in r.evidence or topic == "carry"
+        )
+        and not r.changes
+        and not goals & {"simulate", "minimum", "reserve", "options", "reset"}
+        and (
+            r.reference == "actual"
+            or (not scenario and not m.alternatives and r.reference == "new")
+        )
+        and r.view != "projected"
+        and r.missing in ("", "baseline", "quantity", "choice")
+        and not set(lex(q))
+        & {"compare", "versus", "projected", "proposed", "taking", "take", "book"}
+    ):
+        goals.discard("compare")
+        r = r.model_copy(
+            update={"view": "actual", "reference": "actual", "missing": ""}
+        )
     if r.view == "both" and leave_target:
         goals.add("compare")
     if (

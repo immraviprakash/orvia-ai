@@ -2,7 +2,7 @@
 
 An employee self-service workspace for HR and IT. Ask by text or voice, inspect the policy behind an answer, and turn an unresolved issue into a support ticket.
 
-[Run locally](#quickstart) · [Architecture](#architecture) · [Ten evaluated questions](#evaluation) · [Product gallery](docs/gallery.md)
+**[Try Orvia live](https://orvia-ai.onrender.com)** · [Run locally](#quickstart) · [Architecture](#architecture) · [Ten evaluated questions](#evaluation) · [Product gallery](docs/gallery.md)
 
 ![Orvia Home with employee shortcuts and an open support request](docs/screenshots/home-light.png)
 
@@ -194,7 +194,7 @@ These are ten **observed responses** from the earlier live Gemini run as E102 us
 
 ## Running tests
 
-The packaged build passed **280 pytest checks** and **10 local evaluation cases** in isolated verification. The suites create records. Use a fresh PowerShell window, an unused port and a new project beginning with `orvia-qa`. Keep provider keys empty for offline checks.
+The packaged build passed **291 pytest checks** and **10 local evaluation cases** in isolated verification. The suites create records. Use a fresh PowerShell window, an unused port and a new project beginning with `orvia-qa`. Keep provider keys empty for offline checks.
 
 ```powershell
 $env:COMPOSE_PROJECT_NAME='orvia-qa-' + (New-Guid).ToString('N').Substring(0,8)

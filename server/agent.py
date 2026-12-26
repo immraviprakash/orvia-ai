@@ -641,6 +641,10 @@ async def ticket(s):
                 or re.search(r"\bhr\b", s["q"], re.IGNORECASE)
                 else "IT"
             )
+            if category == "IT" and issue == "vpn":
+                _, incident = await asyncio.to_thread(
+                    triage, s["q"], Plan(primary="vpn"), s["memory"], incident
+                )
             if category == "IT" and s["memory"].incident and issue not in IT:
                 incident = s["memory"].incident
                 issue = incident.service
@@ -655,6 +659,23 @@ async def ticket(s):
                 if incident
                 else category + " support request"
             )
+        # Scope the failure to the affected service, not a successful check
+        # mentioned elsewhere in the report.
+        if category == "IT" and any(
+            re.search(
+                r"\b(?:internal|company|corporate)\s+(?:app(?:lication)?s?|tools|systems|portals?)\b",
+                clause,
+            )
+            and re.search(
+                r"\b(?:cannot|can't|unable to|couldn't|failed to)\s+(?:access|reach|open|connect|load)\b"
+                r"|\b(?:unavailable|access denied|inaccessible)\b",
+                clause,
+            )
+            for clause in re.split(
+                r"[.,;!?]|\bbut\b", s["q"].casefold().replace("\u2019", "'")
+            )
+        ):
+            subject = "Internal application access"
         fields, summary = preview(subject, category, incident)
         if hint.get("asset"):
             fields.append({"label": "Asset", "value": clean(hint["asset"])})

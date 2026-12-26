@@ -104,6 +104,8 @@ def triage(q, plan, memory, incident):
             for clause in re.split(r"[.,;!?]|\bbut\b", text):
                 if re.search(r"\b(?:not|never|\w+n't)\b", clause):
                     continue
+                if re.search(r"\brestarted\b", clause):
+                    done.append("restart")
                 if re.search(r"\breconnected\b", clause):
                     done.append("profile")
                 if re.search(
